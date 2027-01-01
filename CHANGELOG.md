@@ -2,6 +2,10 @@
 
 ## [1.1.0] - 2026-12-31
 
+### Permissions
+
+- Only a signed-in person can change auto-recharge: the API refuses this write to API keys (`403 DASHBOARD_ONLY`). Change it in the dashboard. The method stays in the SDK and reading is unchanged.
+
 ### Added
 - `Messages.Send` for SMS and e-mail (`Channel`, `Subject`, `HTML`, `ReplyToEmail`) and `BatchMessageRequest.Sender`.
 - `MessageResponse.Channel`, `ProviderErrorCode` and `Times`.

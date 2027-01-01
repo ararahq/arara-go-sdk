@@ -74,7 +74,7 @@ client, err := arara.NewClient(
 | `SmartLinks` | `List` (paginated), `Create`, `Update`, `Stats` | ADMIN |
 | `Contacts` | list, batch import, stats, tags, get/update | READ / CONTACTS_WRITE |
 | `Conversations` | list, messages, reply, status, window status | READ (writes: **ADMIN**) |
-| `Wallet` | transactions, auto-recharge | READ (auto-recharge: **ADMIN**) |
+| `Wallet` | transactions, auto-recharge | READ (reading auto-recharge: **ADMIN**; changing it: no API key) |
 | `OptOuts` | list, get, create, delete | **ADMIN** |
 | `Auth` | `Me` (`GET /auth/me`) | **ADMIN** |
 
@@ -107,7 +107,7 @@ client.Campaigns.Create(ctx, campaign, arara.CampaignCreateOptions{IdempotencyKe
 
 ## Key permissions
 
-Enforced server-side. A READ key can read messages, campaigns, templates, numbers, contacts, conversations, wallet transactions, automations, flows and charges. Writes need the matching permission (`MESSAGES_SEND`, `CAMPAIGNS_SEND`, `TEMPLATES_WRITE`, `CONTACTS_WRITE`). Conversation writes, number writes, auto-recharge, opt-outs, smart links and `Auth.Me` require an ADMIN key. API key management and the organization webhook are configured in the dashboard.
+Enforced server-side. A READ key can read messages, campaigns, templates, numbers, contacts, conversations, wallet transactions, automations, flows and charges. Writes need the matching permission (`MESSAGES_SEND`, `CAMPAIGNS_SEND`, `TEMPLATES_WRITE`, `CONTACTS_WRITE`). Conversation writes, number writes, reading auto-recharge, opt-outs, smart links and `Auth.Me` require an ADMIN key. API key management and the organization webhook are configured in the dashboard. Only a signed-in person can change auto-recharge: the API refuses this write to API keys (`403 DASHBOARD_ONLY`). Change it in the dashboard.
 
 ## Webhooks
 

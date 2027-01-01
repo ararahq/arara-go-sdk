@@ -79,6 +79,9 @@ func (s *WalletService) GetAutoRecharge(ctx context.Context) (*AutoRechargeSetti
 }
 
 // UpdateAutoRecharge updates auto-recharge settings. PATCH /v1/wallet/auto-recharge
+//
+// Only a signed-in person can change this: the API refuses it to API keys
+// (403 DASHBOARD_ONLY). Change it in the dashboard.
 func (s *WalletService) UpdateAutoRecharge(ctx context.Context, req *UpdateAutoRechargeRequest) (*AutoRechargeSettingsDTO, error) {
 	var out AutoRechargeSettingsDTO
 	err := s.client.do(ctx, request{method: http.MethodPatch, path: "/v1/wallet/auto-recharge", body: req}, &out)
