@@ -96,9 +96,9 @@ func TestShouldCreateTemplateWithBody(t *testing.T) {
 }
 
 func TestShouldFetchTemplateAnalytics(t *testing.T) {
-	fs, c := newFakeServer(t, ok(`{"sent":10}`), ok(`{"sent":3}`))
+	fs, c := newFakeServer(t, ok(`[{"sent":10}]`), ok(`{"sent":3}`))
 	all, err := c.Templates.Analytics(bg, "")
-	if err != nil || all["sent"] != float64(10) {
+	if err != nil || len(all["data"].([]any)) != 1 {
 		t.Fatalf("unexpected %v %v", all, err)
 	}
 	one, err := c.Templates.TemplateAnalytics(bg, templateID, "7d")

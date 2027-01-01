@@ -70,6 +70,18 @@ type TemplateStatus struct {
 	Category        *string `json:"category"`
 }
 
+// TemplateAnalyticsSummary is the analytics of one template in a period. Rates are formatted text.
+type TemplateAnalyticsSummary struct {
+	TemplateName string `json:"templateName"`
+	Period       string `json:"period"`
+	Sent         int    `json:"sent"`
+	Delivered    int    `json:"delivered"`
+	Read         int    `json:"read"`
+	Failed       int    `json:"failed"`
+	DeliveryRate string `json:"deliveryRate"`
+	ReadRate     string `json:"readRate"`
+}
+
 // TemplateListParams are the optional filters for listing templates.
 type TemplateListParams struct {
 	Name   string
@@ -151,27 +163,44 @@ func (s *TemplatesService) Delete(ctx context.Context, id string) error {
 	return s.client.do(ctx, request{method: http.MethodDelete, path: templatePath(id)}, nil)
 }
 
-// Analytics returns aggregate template analytics. GET /v1/templates/analytics
-// Period defaults to "30d".
-func (s *TemplatesService) Analytics(ctx context.Context, period string) (map[string]any, error) {
-	return s.analytics(ctx, templatesBase+"/analytics", period)
-}
-
-// TemplateAnalytics returns analytics for one template by id (UUID). GET /v1/templates/{id}/analytics
-func (s *TemplatesService) TemplateAnalytics(ctx context.Context, id, period string) (map[string]any, error) {
-	return s.analytics(ctx, templatePath(id)+"/analytics", period)
-}
-
-func (s *TemplatesService) analytics(ctx context.Context, path, period string) (map[string]any, error) {
-	if period == "" {
-		period = defaultAnalyticsPeriod
-	}
-	var out map[string]any
-	err := s.client.do(ctx, request{method: http.MethodGet, path: path, query: url.Values{"period": {period}}}, &out)
+// ListAnalytics returns the analytics of every template. GET /v1/templates/analytics
+// Period is 7d, 30d or 90d and defaults to "30d".
+func (s *TemplatesService) ListAnalytics(ctx context.Context, period string) ([]TemplateAnalyticsSummary, error) {
+	var out []TemplateAnalyticsSummary
+	err := s.client.do(ctx, request{method: http.MethodGet, path: templatesBase + "/analytics", query: periodQuery(period)}, &out)
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
+}
+
+// Analytics returns the same list as ListAnalytics under the "data" key.
+//
+// Deprecated: use ListAnalytics, which is typed.
+func (s *TemplatesService) Analytics(ctx context.Context, period string) (map[string]any, error) {
+	var out []any
+	err := s.client.do(ctx, request{method: http.MethodGet, path: templatesBase + "/analytics", query: periodQuery(period)}, &out)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"data": out}, nil
+}
+
+// TemplateAnalytics returns analytics for one template by id (UUID). GET /v1/templates/{id}/analytics
+func (s *TemplatesService) TemplateAnalytics(ctx context.Context, id, period string) (map[string]any, error) {
+	var out map[string]any
+	err := s.client.do(ctx, request{method: http.MethodGet, path: templatePath(id) + "/analytics", query: periodQuery(period)}, &out)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func periodQuery(period string) url.Values {
+	if period == "" {
+		period = defaultAnalyticsPeriod
+	}
+	return url.Values{"period": {period}}
 }
 
 func templatePath(id string) string {
