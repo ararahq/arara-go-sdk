@@ -25,7 +25,7 @@ type TemplateButton struct {
 type CreateTemplateRequest struct {
 	Name             string           `json:"name"`
 	Category         string           `json:"category"`
-	Language         string           `json:"language"`
+	Language         string           `json:"language,omitempty"`
 	Body             string           `json:"body"`
 	Header           string           `json:"header,omitempty"`
 	HeaderType       string           `json:"headerType,omitempty"`
