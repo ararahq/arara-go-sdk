@@ -227,22 +227,39 @@ func decodeResponse(resp *http.Response, out any) *APIError {
 	return apiErr
 }
 
+// parseErrorEnvelope reads {"error":{code,message,details}}, {"error":"text"},
+// {"error":"code","message":"text"} and the auth filter body, which carries no code.
 func parseErrorEnvelope(raw []byte) *APIError {
 	var envelope struct {
-		Error struct {
-			Code    string         `json:"code"`
-			Message string         `json:"message"`
-			Details map[string]any `json:"details"`
-		} `json:"error"`
+		Error   json.RawMessage `json:"error"`
+		Message string          `json:"message"`
+		Path    string          `json:"path"`
 	}
 	if err := json.Unmarshal(raw, &envelope); err != nil {
 		return &APIError{}
 	}
-	return &APIError{
-		Code:    envelope.Error.Code,
-		Message: envelope.Error.Message,
-		Details: envelope.Error.Details,
+	var text string
+	if err := json.Unmarshal(envelope.Error, &text); err == nil {
+		switch {
+		case envelope.Path != "":
+			return &APIError{}
+		case envelope.Message != "":
+			return &APIError{Code: text, Message: envelope.Message}
+		case strings.Contains(text, " "):
+			return &APIError{Message: text}
+		default:
+			return &APIError{Code: text, Message: text}
+		}
 	}
+	var inner struct {
+		Code    string         `json:"code"`
+		Message string         `json:"message"`
+		Details map[string]any `json:"details"`
+	}
+	if err := json.Unmarshal(envelope.Error, &inner); err != nil {
+		return &APIError{}
+	}
+	return &APIError{Code: inner.Code, Message: inner.Message, Details: inner.Details}
 }
 
 func fallbackErrorCode(status int) string {
@@ -265,9 +282,17 @@ func isRetrySafe(req request) bool {
 	return strings.TrimSpace(req.headers[idempotencyKeyHeader]) != ""
 }
 
+// isRetryable refuses retries that cannot succeed in time: a wait above maxRetryDelay, or a
+// recipient or number limit that only clears hours later.
 func isRetryable(e *APIError) bool {
 	if e.Code == codeNetwork {
 		return true
+	}
+	if e.Code == codeMarketingFrequency || e.Code == codeMessagingLimit {
+		return false
+	}
+	if e.RetryAfter != nil && time.Duration(*e.RetryAfter)*time.Second > maxRetryDelay {
+		return false
 	}
 	return e.StatusCode == rateLimitStatus || e.StatusCode >= serverErrorFloor
 }

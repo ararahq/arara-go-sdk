@@ -61,20 +61,20 @@ client, err := arara.NewClient(
 )
 ```
 
-`429`, `5xx` and network failures are retried with exponential backoff, honoring `Retry-After`. Only GET requests and requests carrying an `Idempotency-Key` are retried; any other write is never repeated.
+`429`, `5xx` and network failures are retried with exponential backoff, honoring `Retry-After`. Only GET requests and requests carrying an `Idempotency-Key` are retried; any other write is never repeated. A `Retry-After` above 30 seconds, `MARKETING_FREQUENCY_EXCEEDED` and `MESSAGING_LIMIT_REACHED` are returned to you at once.
 
 ## Resources
 
 | Field | Endpoints | Key |
 |---|---|---|
-| `Messages` | `Send`, `SendBatch` (≤1000), `Get`, `ListByBatch` | SEND / READ |
-| `Templates` | `List` (paginated), `Create`, `Get`/`GetStatus`/`Delete` **by id (UUID)**, `FindByName`, `Analytics`, `TemplateAnalytics` | READ / TEMPLATES_WRITE |
+| `Messages` | `Send` (WhatsApp, SMS, e-mail), `SendBatch` (≤1000), `Get`, `ListByBatch` | MESSAGES_SEND / READ |
+| `Templates` | `List` (paginated), `Create`, `Get`/`GetStatus`/`Delete` **by id (UUID)**, `FindByName`, `ListAnalytics`, `TemplateAnalytics` | READ / TEMPLATES_WRITE |
 | `Campaigns` | `Create`, `List`, `Get`, `Estimate`, `Cancel` | READ / CAMPAIGNS_SEND |
 | `Numbers` | `/v1/organizations/me/numbers` | READ (writes: ADMIN) |
 | `SmartLinks` | `List` (paginated), `Create`, `Update`, `Stats` | ADMIN |
-| `Contacts` | list, batch import, stats, tags, get/update | **ADMIN** for reads |
-| `Conversations` | list, messages, reply, status, window status | **ADMIN** |
-| `Wallet` | transactions, auto-recharge | **ADMIN** |
+| `Contacts` | list, batch import, stats, tags, get/update | READ / CONTACTS_WRITE |
+| `Conversations` | list, messages, reply, status, window status | READ (writes: **ADMIN**) |
+| `Wallet` | transactions, auto-recharge | READ (reading auto-recharge: **ADMIN**; changing it: no API key) |
 | `OptOuts` | list, get, create, delete | **ADMIN** |
 | `Auth` | `Me` (`GET /auth/me`) | **ADMIN** |
 
@@ -107,7 +107,24 @@ client.Campaigns.Create(ctx, campaign, arara.CampaignCreateOptions{IdempotencyKe
 
 ## Key permissions
 
-Enforced server-side. READ keys can only GET messages, campaigns, templates, numbers, automations, flows and charges. Contacts, conversations, wallet, opt-outs, smart links and `Auth.Me` require an ADMIN key. API key management and the organization webhook are not available through an API key.
+Enforced server-side. A READ key can read messages, campaigns, templates, numbers, contacts, conversations, wallet transactions, automations, flows and charges. Writes need the matching permission (`MESSAGES_SEND`, `CAMPAIGNS_SEND`, `TEMPLATES_WRITE`, `CONTACTS_WRITE`). Conversation writes, number writes, reading auto-recharge, opt-outs, smart links and `Auth.Me` require an ADMIN key. API key management and the organization webhook are configured in the dashboard. Only a signed-in person can change auto-recharge: the API refuses this write to API keys (`403 DASHBOARD_ONLY`). Change it in the dashboard.
+
+## Webhooks
+
+Verify each delivery before parsing it, with the secret shown in the dashboard:
+
+```go
+body, err := io.ReadAll(r.Body)
+if err != nil || !arara.VerifyWebhookSignature(secret,
+	r.Header.Get(arara.WebhookTimestampHeader),
+	r.Header.Get(arara.WebhookSignatureHeader),
+	body, arara.DefaultWebhookTolerance) {
+	w.WriteHeader(http.StatusUnauthorized)
+	return
+}
+```
+
+Deliveries can repeat and arrive out of order; deduplicate on `X-Arara-Delivery-Id`.
 
 ## Errors
 
@@ -130,7 +147,7 @@ if errors.Is(err, context.Canceled) {
 - `arara.IsPlanFeatureLocked(err)`: `403 PLAN_FEATURE_LOCKED`.
 - `arara.IsAuthError(err)`: 401, the key was rejected.
 - `arara.IsForbidden(err)`: 403 without an error code (`Code == "FORBIDDEN"`). Ambiguous by design of the API: a key without permission for the route, or a resource of another organization (`GET /v1/messages/{id}` answers an empty 403).
-- `arara.IsNotFound(err)`: 404 (`Code == "NOT_FOUND"` when the body is empty).
+- `arara.IsNotFound(err)`: 404 (`Code == "NOT_FOUND"` when the body is empty). `Contacts.Get` of an unknown phone answers 422 `UNPROCESSABLE_ENTITY` instead.
 
 ## License
 

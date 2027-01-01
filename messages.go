@@ -19,11 +19,16 @@ type MessagesService struct {
 	client *Client
 }
 
-// SendMessageRequest is the payload for sending a WhatsApp message.
-// Receiver accepts "whatsapp:+5511...", "+5511..." or digits only.
+// SendMessageRequest is the payload for sending a message. Channel is whatsapp (default), sms or
+// email. Receiver accepts "whatsapp:+5511...", "+5511..." or digits only, and an address on email.
+// SMS and email take Body (email also Subject, HTML and ReplyToEmail); WhatsApp fields are refused.
 type SendMessageRequest struct {
 	Receiver          string         `json:"receiver"`
 	Sender            string         `json:"sender,omitempty"`
+	Channel           string         `json:"channel,omitempty"`
+	Subject           string         `json:"subject,omitempty"`
+	HTML              string         `json:"html,omitempty"`
+	ReplyToEmail      string         `json:"replyToEmail,omitempty"`
 	Type              string         `json:"type,omitempty"`
 	TemplateName      string         `json:"templateName,omitempty"`
 	TemplateVariables []string       `json:"templateVariables,omitempty"`
@@ -37,7 +42,8 @@ type SendMessageRequest struct {
 	ReplyTo           string         `json:"replyTo,omitempty"`
 	ScheduledAt       string         `json:"scheduled_at,omitempty"`
 	Mode              string         `json:"mode,omitempty"`
-	// Deprecated: the API removes media_url on 2027-01-01. Use a template with a media header.
+	// MediaURL attaches a file to a session message; Body is required and becomes the caption.
+	// Audio cannot take a caption.
 	MediaURL string `json:"media_url,omitempty"`
 }
 
@@ -90,7 +96,8 @@ type SendOptions struct {
 	IdempotencyKey string
 }
 
-// MessageResponse is a message as returned by the API.
+// MessageResponse is a message as returned by the API. Status is one of PENDING, SCHEDULED,
+// PROCESSING, SENT, DELIVERED, READ, FAILED, CANCELED, WAITING_BALANCE or WAITING_LIMIT.
 type MessageResponse struct {
 	ID       *string  `json:"id"`
 	Status   string   `json:"status"`
@@ -100,6 +107,21 @@ type MessageResponse struct {
 	Body     *string  `json:"body"`
 	Cost     *float64 `json:"cost"`
 	Reason   *string  `json:"reason"`
+	// Channel is WHATSAPP, SMS or EMAIL.
+	Channel           string  `json:"channel"`
+	ProviderErrorCode *string `json:"providerErrorCode"`
+	// Times is nil while the message is only queued or waiting.
+	Times *MessageTimes `json:"times"`
+}
+
+// MessageTimes are the ISO-8601 instants of a message.
+type MessageTimes struct {
+	CreatedAt   *string `json:"createdAt"`
+	SentAt      *string `json:"sentAt"`
+	DeliveredAt *string `json:"deliveredAt"`
+	ReadAt      *string `json:"readAt"`
+	FailedAt    *string `json:"failedAt"`
+	ReceivedAt  *string `json:"receivedAt"`
 }
 
 // BatchMessageItem is a single recipient of a batch send.
@@ -115,6 +137,8 @@ type BatchMessageItem struct {
 type BatchMessageRequest struct {
 	TemplateName string             `json:"templateName"`
 	Messages     []BatchMessageItem `json:"messages"`
+	// Sender is the number of the account the batch leaves from. Empty uses the default one.
+	Sender string `json:"sender,omitempty"`
 }
 
 // BatchMessageItemResponse is the per-recipient result of a batch send.
@@ -135,7 +159,7 @@ type BatchMessageResponse struct {
 	Messages     []BatchMessageItemResponse `json:"messages"`
 }
 
-// Send sends a WhatsApp message. POST /v1/messages
+// Send sends a message. POST /v1/messages
 func (s *MessagesService) Send(ctx context.Context, req *SendMessageRequest, opts ...SendOptions) (*MessageResponse, error) {
 	var out MessageResponse
 	err := s.client.do(ctx, request{method: http.MethodPost, path: messagesBase, body: req, headers: idempotencyHeaders(opts)}, &out)

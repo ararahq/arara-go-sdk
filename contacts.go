@@ -2,6 +2,7 @@ package arara
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -20,11 +21,36 @@ type ContactRequest struct {
 	Attributes map[string]any `json:"attributes,omitempty"`
 }
 
-// ContactPatchRequest is the payload for updating a contact.
+// ContactPatchRequest is the payload for updating a contact. Unset fields are left as they are;
+// Tags replaces every tag.
 type ContactPatchRequest struct {
 	Name  string   `json:"name,omitempty"`
 	Email string   `json:"email,omitempty"`
 	Tags  []string `json:"tags,omitempty"`
+	// ClearEmail erases the email and ClearTags removes every tag.
+	ClearEmail bool `json:"-"`
+	ClearTags  bool `json:"-"`
+}
+
+// MarshalJSON sends the empty values that erase a field only when asked to.
+func (r ContactPatchRequest) MarshalJSON() ([]byte, error) {
+	body := map[string]any{}
+	if r.Name != "" {
+		body["name"] = r.Name
+	}
+	switch {
+	case r.ClearEmail:
+		body["email"] = ""
+	case r.Email != "":
+		body["email"] = r.Email
+	}
+	switch {
+	case r.ClearTags:
+		body["tags"] = []string{}
+	case len(r.Tags) > 0:
+		body["tags"] = r.Tags
+	}
+	return json.Marshal(body)
 }
 
 // ContactResponse is a contact record.

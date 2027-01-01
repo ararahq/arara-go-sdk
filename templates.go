@@ -19,13 +19,30 @@ type TemplateButton struct {
 	URL         string         `json:"url,omitempty"`
 	Phone       string         `json:"phone,omitempty"`
 	ExtraConfig map[string]any `json:"extraConfig,omitempty"`
+	// FlowID is the form a FLOW button opens.
+	FlowID string `json:"flowId,omitempty"`
+}
+
+// TemplateCarouselCard is one card of a carousel template (2 to 10 cards, up to 2 buttons each).
+type TemplateCarouselCard struct {
+	MediaURL string           `json:"mediaUrl"`
+	Body     string           `json:"body"`
+	Buttons  []TemplateButton `json:"buttons,omitempty"`
+}
+
+// TemplateNumber is a number of the account a template can be sent from.
+type TemplateNumber struct {
+	ID          string `json:"id"`
+	PhoneNumber string `json:"phoneNumber"`
+	Label       string `json:"label"`
+	IsDefault   bool   `json:"isDefault"`
 }
 
 // CreateTemplateRequest is the payload for creating a template.
 type CreateTemplateRequest struct {
 	Name             string           `json:"name"`
 	Category         string           `json:"category"`
-	Language         string           `json:"language"`
+	Language         string           `json:"language,omitempty"`
 	Body             string           `json:"body"`
 	Header           string           `json:"header,omitempty"`
 	HeaderType       string           `json:"headerType,omitempty"`
@@ -33,6 +50,10 @@ type CreateTemplateRequest struct {
 	Buttons          []TemplateButton `json:"buttons,omitempty"`
 	Samples          map[string]any   `json:"samples,omitempty"`
 	VariableExamples []string         `json:"variableExamples,omitempty"`
+
+	CarouselCards []TemplateCarouselCard `json:"carouselCards,omitempty"`
+	// NumberID is the number whose WhatsApp account the template is created in.
+	NumberID string `json:"numberId,omitempty"`
 }
 
 // Template is a WhatsApp message template, mirroring the API's TemplateResponse.
@@ -55,12 +76,17 @@ type Template struct {
 	VariablesSchema     map[string]string `json:"variablesSchema"`
 	CreatedAt           string            `json:"createdAt"`
 	UpdatedAt           *string           `json:"updatedAt"`
+
+	WabaID  *string          `json:"wabaId"`
+	Numbers []TemplateNumber `json:"numbers"`
 }
 
 // TemplateResponse is the response for a created template.
 type TemplateResponse struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
+	ID             string `json:"id"`
+	Name           string `json:"name"`
+	Category       string `json:"category"`
+	ProviderStatus string `json:"providerStatus"`
 }
 
 // TemplateStatus reports the provider approval status of a template.
@@ -68,6 +94,18 @@ type TemplateStatus struct {
 	Status          string  `json:"status"`
 	RejectionReason *string `json:"rejectionReason"`
 	Category        *string `json:"category"`
+}
+
+// TemplateAnalyticsSummary is the analytics of one template in a period. Rates are formatted text.
+type TemplateAnalyticsSummary struct {
+	TemplateName string `json:"templateName"`
+	Period       string `json:"period"`
+	Sent         int    `json:"sent"`
+	Delivered    int    `json:"delivered"`
+	Read         int    `json:"read"`
+	Failed       int    `json:"failed"`
+	DeliveryRate string `json:"deliveryRate"`
+	ReadRate     string `json:"readRate"`
 }
 
 // TemplateListParams are the optional filters for listing templates.
@@ -151,27 +189,44 @@ func (s *TemplatesService) Delete(ctx context.Context, id string) error {
 	return s.client.do(ctx, request{method: http.MethodDelete, path: templatePath(id)}, nil)
 }
 
-// Analytics returns aggregate template analytics. GET /v1/templates/analytics
-// Period defaults to "30d".
-func (s *TemplatesService) Analytics(ctx context.Context, period string) (map[string]any, error) {
-	return s.analytics(ctx, templatesBase+"/analytics", period)
-}
-
-// TemplateAnalytics returns analytics for one template by id (UUID). GET /v1/templates/{id}/analytics
-func (s *TemplatesService) TemplateAnalytics(ctx context.Context, id, period string) (map[string]any, error) {
-	return s.analytics(ctx, templatePath(id)+"/analytics", period)
-}
-
-func (s *TemplatesService) analytics(ctx context.Context, path, period string) (map[string]any, error) {
-	if period == "" {
-		period = defaultAnalyticsPeriod
-	}
-	var out map[string]any
-	err := s.client.do(ctx, request{method: http.MethodGet, path: path, query: url.Values{"period": {period}}}, &out)
+// ListAnalytics returns the analytics of every template. GET /v1/templates/analytics
+// Period is 7d, 30d or 90d and defaults to "30d".
+func (s *TemplatesService) ListAnalytics(ctx context.Context, period string) ([]TemplateAnalyticsSummary, error) {
+	var out []TemplateAnalyticsSummary
+	err := s.client.do(ctx, request{method: http.MethodGet, path: templatesBase + "/analytics", query: periodQuery(period)}, &out)
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
+}
+
+// Analytics returns the same list as ListAnalytics under the "data" key.
+//
+// Deprecated: use ListAnalytics, which is typed.
+func (s *TemplatesService) Analytics(ctx context.Context, period string) (map[string]any, error) {
+	var out []any
+	err := s.client.do(ctx, request{method: http.MethodGet, path: templatesBase + "/analytics", query: periodQuery(period)}, &out)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"data": out}, nil
+}
+
+// TemplateAnalytics returns analytics for one template by id (UUID). GET /v1/templates/{id}/analytics
+func (s *TemplatesService) TemplateAnalytics(ctx context.Context, id, period string) (map[string]any, error) {
+	var out map[string]any
+	err := s.client.do(ctx, request{method: http.MethodGet, path: templatePath(id) + "/analytics", query: periodQuery(period)}, &out)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func periodQuery(period string) url.Values {
+	if period == "" {
+		period = defaultAnalyticsPeriod
+	}
+	return url.Values{"period": {period}}
 }
 
 func templatePath(id string) string {

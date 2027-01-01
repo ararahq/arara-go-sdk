@@ -30,7 +30,9 @@ type CampaignContactRequest struct {
 	Variables []string `json:"variables,omitempty"`
 }
 
-// CampaignAbConfig is the optional A/B test configuration. Omitted fields use server defaults.
+// CampaignAbConfig is an A/B test configuration.
+//
+// Deprecated: campaign A/B tests were removed from the API, which answers 400 INVALID_AB_TEST.
 type CampaignAbConfig struct {
 	VariantBTemplateName  string `json:"variantBTemplateName"`
 	Metric                string `json:"metric,omitempty"`
@@ -46,7 +48,8 @@ type CampaignRequest struct {
 	TemplateName string                   `json:"templateName"`
 	Sender       string                   `json:"sender,omitempty"`
 	Contacts     []CampaignContactRequest `json:"contacts"`
-	AbTest       *CampaignAbConfig        `json:"abTest,omitempty"`
+	// Deprecated: leave AbTest nil; the API refuses any value.
+	AbTest *CampaignAbConfig `json:"abTest,omitempty"`
 	// ScheduledAt is an ISO-8601 instant (e.g. 2026-10-01T12:00:00Z). Empty sends immediately.
 	ScheduledAt string `json:"scheduledAt,omitempty"`
 }
@@ -70,8 +73,11 @@ type CampaignListItem struct {
 	SentCount      int     `json:"sentCount"`
 	DeliveredCount int     `json:"deliveredCount"`
 	ReadCount      int     `json:"readCount"`
+	FailedCount    int     `json:"failedCount"`
 	TotalCost      float64 `json:"totalCost"`
+	ScheduledAt    *string `json:"scheduledAt"`
 	CreatedAt      *string `json:"createdAt"`
+	SenderNumber   *string `json:"senderNumber"`
 }
 
 // CampaignListResponse is a paginated list of campaigns.
@@ -92,6 +98,7 @@ type CampaignDetailResponse struct {
 	SentCount      int     `json:"sentCount"`
 	DeliveredCount int     `json:"deliveredCount"`
 	ReadCount      int     `json:"readCount"`
+	FailedCount    int     `json:"failedCount"`
 	ClickedCount   int     `json:"clickedCount"`
 	ConvertedCount int     `json:"convertedCount"`
 	ConvertedValue float64 `json:"convertedValue"`
@@ -105,6 +112,23 @@ type CampaignDetailResponse struct {
 	StartedAt      *string `json:"startedAt"`
 	FinishedAt     *string `json:"finishedAt"`
 	CreatedAt      *string `json:"createdAt"`
+
+	BlockReasons []CampaignBlockReason `json:"blockReasons"`
+}
+
+// CampaignBlockReason counts recipients that did not receive, by reason.
+type CampaignBlockReason struct {
+	Reason string `json:"motivo"`
+	Count  int64  `json:"quantidade"`
+}
+
+// CampaignMarketEstimate is the share of an estimate that goes to one country.
+type CampaignMarketEstimate struct {
+	Market       string  `json:"market"`
+	Count        int     `json:"count"`
+	UnitPrice    float64 `json:"unitPrice"`
+	MetaCostUnit float64 `json:"metaCostUnit"`
+	Subtotal     float64 `json:"subtotal"`
 }
 
 // CampaignEstimateResponse is the cost estimate for a campaign.
@@ -115,6 +139,9 @@ type CampaignEstimateResponse struct {
 	AraraFee         float64 `json:"araraFee"`
 	UnitPrice        float64 `json:"unitPrice"`
 	TotalCost        float64 `json:"totalCost"`
+
+	Markets        []CampaignMarketEstimate `json:"markets"`
+	MessagingLimit map[string]any           `json:"messagingLimit"`
 }
 
 // CampaignCreateOptions carries per-call options for creating a campaign.

@@ -15,6 +15,9 @@ const (
 	codeNotFound          = "NOT_FOUND"
 	codeContextCanceled   = "CONTEXT_CANCELED"
 	codeInvalidRequest    = "INVALID_REQUEST"
+
+	codeMarketingFrequency = "MARKETING_FREQUENCY_EXCEEDED"
+	codeMessagingLimit     = "MESSAGING_LIMIT_REACHED"
 )
 
 // APIError is the typed error returned for every non-2xx response and transport failure.
