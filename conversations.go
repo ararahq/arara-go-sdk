@@ -15,7 +15,9 @@ type ConversationsService struct {
 // ConversationReplyRequest replies within an open 24h window.
 type ConversationReplyRequest struct {
 	ConversationID string `json:"conversationId"`
-	Body           string `json:"body"`
+	Body           string `json:"body,omitempty"`
+	// MediaURL sends a file; Body or MediaURL is required.
+	MediaURL string `json:"mediaUrl,omitempty"`
 }
 
 // ConversationListParams are the optional filters for listing conversations.
