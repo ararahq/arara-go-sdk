@@ -29,12 +29,19 @@ type NumberCardDTO struct {
 	CreatedAt         *string `json:"createdAt"`
 	MessagesLast7d    int64   `json:"messagesLast7d"`
 	MessagesLast30d   int64   `json:"messagesLast30d"`
+
+	DeliveredLast30d   int64   `json:"deliveredLast30d"`
+	ProvisionedByArara bool    `json:"provisionedByArara"`
+	WabaID             *string `json:"wabaId"`
+	IsCoexistence      *bool   `json:"isCoexistence"`
+	PaidThroughAt      *string `json:"paidThroughAt"`
 }
 
 // NumbersSlotDTO describes plan slot usage for numbers.
 type NumbersSlotDTO struct {
 	Used              int    `json:"used"`
 	Max               int    `json:"max"`
+	Included          int    `json:"included"`
 	PlanLabel         string `json:"planLabel"`
 	AtCap             bool   `json:"atCap"`
 	NoEntitlement     bool   `json:"noEntitlement"`

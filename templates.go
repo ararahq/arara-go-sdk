@@ -19,6 +19,23 @@ type TemplateButton struct {
 	URL         string         `json:"url,omitempty"`
 	Phone       string         `json:"phone,omitempty"`
 	ExtraConfig map[string]any `json:"extraConfig,omitempty"`
+	// FlowID is the form a FLOW button opens.
+	FlowID string `json:"flowId,omitempty"`
+}
+
+// TemplateCarouselCard is one card of a carousel template (2 to 10 cards, up to 2 buttons each).
+type TemplateCarouselCard struct {
+	MediaURL string           `json:"mediaUrl"`
+	Body     string           `json:"body"`
+	Buttons  []TemplateButton `json:"buttons,omitempty"`
+}
+
+// TemplateNumber is a number of the account a template can be sent from.
+type TemplateNumber struct {
+	ID          string `json:"id"`
+	PhoneNumber string `json:"phoneNumber"`
+	Label       string `json:"label"`
+	IsDefault   bool   `json:"isDefault"`
 }
 
 // CreateTemplateRequest is the payload for creating a template.
@@ -33,6 +50,10 @@ type CreateTemplateRequest struct {
 	Buttons          []TemplateButton `json:"buttons,omitempty"`
 	Samples          map[string]any   `json:"samples,omitempty"`
 	VariableExamples []string         `json:"variableExamples,omitempty"`
+
+	CarouselCards []TemplateCarouselCard `json:"carouselCards,omitempty"`
+	// NumberID is the number whose WhatsApp account the template is created in.
+	NumberID string `json:"numberId,omitempty"`
 }
 
 // Template is a WhatsApp message template, mirroring the API's TemplateResponse.
@@ -55,12 +76,17 @@ type Template struct {
 	VariablesSchema     map[string]string `json:"variablesSchema"`
 	CreatedAt           string            `json:"createdAt"`
 	UpdatedAt           *string           `json:"updatedAt"`
+
+	WabaID  *string          `json:"wabaId"`
+	Numbers []TemplateNumber `json:"numbers"`
 }
 
 // TemplateResponse is the response for a created template.
 type TemplateResponse struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
+	ID             string `json:"id"`
+	Name           string `json:"name"`
+	Category       string `json:"category"`
+	ProviderStatus string `json:"providerStatus"`
 }
 
 // TemplateStatus reports the provider approval status of a template.

@@ -21,6 +21,12 @@ type WalletTransactionDTO struct {
 	ReferenceID *string `json:"referenceId"`
 	Mode        string  `json:"mode"`
 	CreatedAt   *string `json:"createdAt"`
+
+	HasReceipt  bool     `json:"hasReceipt"`
+	FxRate      *float64 `json:"fxRate"`
+	FxQuoteRate *float64 `json:"fxQuoteRate"`
+	FxQuotedAt  *string  `json:"fxQuotedAt"`
+	FxIofRate   *float64 `json:"fxIofRate"`
 }
 
 // WalletTransactionPageDTO is a paginated page of wallet transactions.
