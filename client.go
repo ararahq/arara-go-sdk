@@ -282,9 +282,17 @@ func isRetrySafe(req request) bool {
 	return strings.TrimSpace(req.headers[idempotencyKeyHeader]) != ""
 }
 
+// isRetryable refuses retries that cannot succeed in time: a wait above maxRetryDelay, or a
+// recipient or number limit that only clears hours later.
 func isRetryable(e *APIError) bool {
 	if e.Code == codeNetwork {
 		return true
+	}
+	if e.Code == codeMarketingFrequency || e.Code == codeMessagingLimit {
+		return false
+	}
+	if e.RetryAfter != nil && time.Duration(*e.RetryAfter)*time.Second > maxRetryDelay {
+		return false
 	}
 	return e.StatusCode == rateLimitStatus || e.StatusCode >= serverErrorFloor
 }
