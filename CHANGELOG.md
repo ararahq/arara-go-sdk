@@ -1,5 +1,25 @@
 # Changelog
 
+## [1.1.0] - 2026-12-31
+
+### Added
+- `Messages.Send` for SMS and e-mail (`Channel`, `Subject`, `HTML`, `ReplyToEmail`) and `BatchMessageRequest.Sender`.
+- `MessageResponse.Channel`, `ProviderErrorCode` and `Times`.
+- `VerifyWebhookSignature`.
+- `Templates.ListAnalytics`; carousel cards, `NumberID` and flow buttons on template creation.
+- Media URL on `Conversations.Reply`; `ClearEmail` and `ClearTags` on `ContactPatchRequest`.
+- New response fields on campaigns, templates, numbers and wallet transactions.
+
+### Fixed
+- `Templates.Analytics` failed to decode the list the API returns.
+- Errors whose body is `{"error":"text"}` now carry the message.
+- An unset template `Language` is no longer sent as an empty string.
+- Limits that cannot clear within the backoff cap are no longer retried.
+
+### Deprecated
+- `CampaignRequest.AbTest` and `CampaignAbConfig` (removed from the API), and `Templates.Analytics`.
+- `SendMessageRequest.MediaURL` is no longer deprecated.
+
 ## [1.0.1] - 2026-11-15
 
 ### Changed
